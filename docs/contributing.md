@@ -74,6 +74,8 @@ task test-integration
 # or: go test ./tests/integration/ -v -timeout 120s
 ```
 
+The integration tests connect to the `docker-compose.test.yml` ports (13306, 15432, 11433). If those ports are taken, run the databases elsewhere and point the tests at them with the same variables `xdaltest` uses: `XDAL_TEST_MYSQL_DSN`, `XDAL_TEST_POSTGRES_DSN` and `XDAL_TEST_MSSQL_DSN`. The SQL Server DSN names no database; the tests create `xdal_test` and select it.
+
 Stop containers:
 
 ```bash

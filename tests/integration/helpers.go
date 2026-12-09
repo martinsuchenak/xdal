@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/url"
+	"os"
 	"testing"
 	"time"
 
@@ -11,11 +13,11 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "github.com/microsoft/go-mssqldb"
 
-	"github.com/martinsuchenak/xdal/pkg/xdal"
 	"github.com/martinsuchenak/xdal/pkg/mssql"
 	"github.com/martinsuchenak/xdal/pkg/mysql"
 	"github.com/martinsuchenak/xdal/pkg/postgres"
 	"github.com/martinsuchenak/xdal/pkg/sqlite"
+	"github.com/martinsuchenak/xdal/pkg/xdal"
 	_ "modernc.org/sqlite"
 )
 
@@ -73,7 +75,7 @@ func setupAllDBs(t *testing.T) []*testDB {
 	})
 
 	// MySQL
-	mysqlDB := connectWithRetry(t, "mysql", "root:testpass@tcp(localhost:13306)/xdal_test?parseTime=true", 10*time.Second)
+	mysqlDB := connectWithRetry(t, "mysql", envDSN("XDAL_TEST_MYSQL_DSN", "root:testpass@tcp(localhost:13306)/xdal_test?parseTime=true"), 10*time.Second)
 	mysqlDalDB := mysql.NewMySQLDB(mysqlDB, nil)
 	mysqlQB := mysql.NewQueryBuilder()
 	dbs = append(dbs, &testDB{
@@ -85,7 +87,7 @@ func setupAllDBs(t *testing.T) []*testDB {
 	})
 
 	// PostgreSQL
-	pgDB := connectWithRetry(t, "pgx", "postgres://xdal:testpass@localhost:15432/xdal_test?sslmode=disable", 10*time.Second)
+	pgDB := connectWithRetry(t, "pgx", envDSN("XDAL_TEST_POSTGRES_DSN", "postgres://xdal:testpass@localhost:15432/xdal_test?sslmode=disable"), 10*time.Second)
 	pgDalDB := postgres.NewPostgresDB(pgDB, nil)
 	pgQB := postgres.NewQueryBuilder()
 	dbs = append(dbs, &testDB{
@@ -97,11 +99,12 @@ func setupAllDBs(t *testing.T) []*testDB {
 	})
 
 	// MSSQL - connect to master first, create xdal_test, then reconnect
-	mssqlMaster := connectWithRetry(t, "sqlserver", "sqlserver://sa:TestPass123!@localhost:11433?encrypt=disable", 15*time.Second)
+	mssqlDSN := envDSN("XDAL_TEST_MSSQL_DSN", "sqlserver://sa:TestPass123!@localhost:11433?encrypt=disable")
+	mssqlMaster := connectWithRetry(t, "sqlserver", mssqlDSN, 15*time.Second)
 	_, _ = mssqlMaster.Exec("IF DB_ID('xdal_test') IS NULL CREATE DATABASE xdal_test")
 	_ = mssqlMaster.Close()
 
-	mssqlDB := connectWithRetry(t, "sqlserver", "sqlserver://sa:TestPass123!@localhost:11433?database=xdal_test&encrypt=disable", 10*time.Second)
+	mssqlDB := connectWithRetry(t, "sqlserver", withDatabase(t, mssqlDSN, "xdal_test"), 10*time.Second)
 	mssqlDalDB := mssql.NewMSSQLDB(mssqlDB, nil)
 	mssqlQB := mssql.NewQueryBuilder()
 	dbs = append(dbs, &testDB{
@@ -298,4 +301,26 @@ func runForEachDBWithSeed(t *testing.T, fn func(t *testing.T, td *testDB)) {
 			fn(t, td)
 		})
 	}
+}
+
+// envDSN returns the connection string in the environment variable key (the
+// same ones pkg/xdaltest uses), or def, the docker-compose.test.yml address.
+func envDSN(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
+}
+
+// withDatabase returns a sqlserver:// DSN selecting database db.
+func withDatabase(t *testing.T, dsn, db string) string {
+	t.Helper()
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatalf("parse SQL Server DSN: %v", err)
+	}
+	q := u.Query()
+	q.Set("database", db)
+	u.RawQuery = q.Encode()
+	return u.String()
 }

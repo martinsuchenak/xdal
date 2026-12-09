@@ -8,6 +8,12 @@ Changes before v0.1.0 are recorded in the [git history](https://github.com/marti
 
 ## [Unreleased]
 
+### Changed
+
+- The integration tests take their database addresses from
+  `XDAL_TEST_MYSQL_DSN`, `XDAL_TEST_POSTGRES_DSN` and `XDAL_TEST_MSSQL_DSN`
+  when set, so they can run while the default ports are in use.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
