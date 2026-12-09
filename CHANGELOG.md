@@ -8,6 +8,16 @@ Changes before v0.1.0 are recorded in the [git history](https://github.com/marti
 
 ## [Unreleased]
 
+### Added
+
+- `ContextLogger`: a logger that implements `WithContext(ctx) Logger` gets
+  the context of each operation (`Exec`, `Query`, `QueryRow`, `Ping`,
+  `BeginTx`, statements in a transaction, locks and migrations), so log lines
+  can carry request-scoped fields such as a request id. Plain loggers are
+  unaffected. `LoggerFor(ctx, log)` applies the same rule.
+- `SetSlowQueryThreshold(d)`: `Exec` and `Query` calls taking at least `d` log
+  at Warn level as `slow query`. Off by default.
+
 ## [0.2.0] - 2026-11-20
 
 ### Added

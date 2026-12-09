@@ -489,7 +489,7 @@ func (m *Migrator) apply(ctx context.Context, mig Migration) error {
 		return nil
 	})
 	if err != nil {
-		m.log.Error("migration failed", "namespace", m.opts.Namespace, "version", mig.Version, "name", mig.Name, "error", err)
+		xdal.LoggerFor(ctx, m.log).Error("migration failed", "namespace", m.opts.Namespace, "version", mig.Version, "name", mig.Name, "error", err)
 		return fmt.Errorf("migrate: up %s %s: %w", mig.Version, mig.Name, err)
 	}
 	if !transactional {
@@ -499,7 +499,7 @@ func (m *Migrator) apply(ctx context.Context, mig Migration) error {
 			return err
 		}
 	}
-	m.log.Info("migration applied", "namespace", m.opts.Namespace, "version", mig.Version, "name", mig.Name, "duration", time.Since(start))
+	xdal.LoggerFor(ctx, m.log).Info("migration applied", "namespace", m.opts.Namespace, "version", mig.Version, "name", mig.Name, "duration", time.Since(start))
 	return nil
 }
 
@@ -524,7 +524,7 @@ func (m *Migrator) revert(ctx context.Context, mig Migration) error {
 		return nil
 	})
 	if err != nil {
-		m.log.Error("migration rollback failed", "namespace", m.opts.Namespace, "version", mig.Version, "name", mig.Name, "error", err)
+		xdal.LoggerFor(ctx, m.log).Error("migration rollback failed", "namespace", m.opts.Namespace, "version", mig.Version, "name", mig.Name, "error", err)
 		return fmt.Errorf("migrate: down %s %s: %w", mig.Version, mig.Name, err)
 	}
 	if !transactional {
@@ -534,7 +534,7 @@ func (m *Migrator) revert(ctx context.Context, mig Migration) error {
 			return err
 		}
 	}
-	m.log.Info("migration reverted", "namespace", m.opts.Namespace, "version", mig.Version, "name", mig.Name, "duration", time.Since(start))
+	xdal.LoggerFor(ctx, m.log).Info("migration reverted", "namespace", m.opts.Namespace, "version", mig.Version, "name", mig.Name, "duration", time.Since(start))
 	return nil
 }
 

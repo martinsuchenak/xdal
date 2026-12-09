@@ -144,10 +144,10 @@ func (l *Lock) Release(ctx context.Context) error {
 		_ = l.conn.Close()
 	}
 	if err != nil {
-		l.log.Error("lock release error", "lock", l.name, "error", err)
+		LoggerFor(ctx, l.log).Error("lock release error", "lock", l.name, "error", err)
 		return err
 	}
-	l.log.Debug("lock released", "lock", l.name)
+	LoggerFor(ctx, l.log).Debug("lock released", "lock", l.name)
 	return nil
 }
 
@@ -242,7 +242,8 @@ func (b *BaseDB) lockConn(ctx context.Context, locker AppLocker) (*sql.Conn, err
 }
 
 func (b *BaseDB) tryLockOn(ctx context.Context, locker AppLocker, conn *sql.Conn, name string) (*Lock, bool, error) {
-	log := b.getLogger()
+	base := b.getLogger()
+	log := LoggerFor(ctx, base)
 	ok, err := locker.TryAcquire(ctx, conn, name)
 	if err != nil {
 		log.Error("lock acquire error", "lock", name, "error", err)
@@ -252,7 +253,7 @@ func (b *BaseDB) tryLockOn(ctx context.Context, locker AppLocker, conn *sql.Conn
 		return nil, false, nil
 	}
 	log.Debug("lock acquired", "lock", name)
-	return &Lock{name: name, locker: locker, conn: conn, log: log}, true, nil
+	return &Lock{name: name, locker: locker, conn: conn, log: base}, true, nil
 }
 
 // PostgresAdvisoryLocker uses session-level advisory locks keyed by a 64-bit hash of the name.

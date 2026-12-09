@@ -584,6 +584,39 @@ db.SetLogger(anotherLogger)
 db.SetLogger(nil)
 ```
 
+### Request Context in Logs
+
+Every logging operation runs with a context: the `ctx` passed to `Exec`, `Query`, `QueryRow`, `Ping`, `BeginTx`, the lock methods and migrations. A logger that also implements `ContextLogger` receives it, so it can add request-scoped fields such as a request id or tenant:
+
+```go
+type ContextLogger interface {
+    WithContext(ctx context.Context) Logger
+}
+```
+
+```go
+type reqLogger struct{ base *mylog.Logger }
+
+// Trace, Debug, ... forward to base.
+
+func (l reqLogger) WithContext(ctx context.Context) xdal.Logger {
+    if id, ok := ctx.Value(requestIDKey{}).(string); ok {
+        return reqLogger{l.base.With("request_id", id)}
+    }
+    return l
+}
+```
+
+Statements inside a transaction log with their own context. `Commit` and `Rollback` take no context, so they log with the one passed to `BeginTx`. `xdal.LoggerFor(ctx, log)` applies the same rule in your own code. A plain `Logger` is used as it is.
+
+### Slow Queries
+
+```go
+db.SetSlowQueryThreshold(200 * time.Millisecond)
+```
+
+`Exec` and `Query` calls, on the connection or in a transaction, that take at least the threshold log at Warn level as `slow query`, with `query`, `duration` and `threshold`, in place of the Debug "done" line. Zero, the default, turns this off. `QueryRow` is not timed, because `*sql.Row` runs the query when `Scan` is called.
+
 ### Controlling Argument Logging
 
 By default, query arguments are **redacted** in log output (shown as `<redacted>`). To include actual values:
@@ -598,6 +631,7 @@ db.SetLogArgs(true)
 |-----------|-------|--------|
 | Exec start | Debug | `query`, `args` |
 | Exec done | Debug | `query`, `duration` |
+| Slow Exec or Query | Warn | `query`, `duration`, `threshold` |
 | Exec error | Error | `query`, `error`, `duration` |
 | Query start | Debug | `query`, `args` |
 | Query done | Debug | `query`, `duration` |
